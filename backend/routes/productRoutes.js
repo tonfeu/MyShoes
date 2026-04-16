@@ -1,37 +1,62 @@
+/**
+ * @fileoverview Définition des routes API pour le catalogue MyShoes.
+ * Gère l'accès aux produits, les détails individuels et la structure de la page d'accueil.
+ * @module routes/productRoutes
+ */
+
 const express = require('express');
 const router = express.Router();
 const productController = require('../controllers/productController');
+const db = require('../config/db'); // Nécessaire pour la route de zoning personnalisée
 
-// Route pour récupérer tous les produits (avec filtres optionnels)
+/**
+ * @route   GET /api/products
+ * @desc    Récupère tous les produits avec support des filtres (catégorie, taille).
+ * @access  Public
+ */
 router.get('/', productController.getAllProducts);
 
-// Route pour récupérer un produit par son ID
-// Le ":id" est crucial pour récupérer l'ID dynamique envoyé par Axios
+/**
+ * @route   GET /api/products/:id
+ * @desc    Récupère un produit spécifique par son identifiant unique.
+ * @access  Public
+ * @note    Le paramètre :id est transmis au contrôleur via req.params.id.
+ */
 router.get('/:id', productController.getProductById);
-// routes/productRoutes.js (Exemple logique)
 
-// Route principale pour la page d'accueil
+/**
+ * @route   GET /api/products/home-zoning
+ * @desc    Endpoint stratégique structurant les données pour la page d'accueil.
+ * @access  Public
+ * @returns {Object} JSON contenant les segments : slider, flashSale et catalog.
+ */
 router.get('/home-zoning', async (req, res) => {
-  try {
-    // 1. Récupérer les 3 produits "phares" pour le grand slider
-    const [sliderProducts] = await db.query('SELECT * FROM produit LIMIT 3');
+    try {
+        // --- ÉTAPE 1 : PRODUITS PHARES (SLIDER) ---
+        // Sélection des 3 premiers produits pour la bannière principale Hero.
+        const [sliderProducts] = await db.query('SELECT * FROM produit LIMIT 3');
 
-    // 2. Récupérer 4 produits "Flash Sale" (ceux avec le moins de stock)
-    const [flashSaleProducts] = await db.query('SELECT * FROM produit WHERE stock < 10 LIMIT 4');
+        // --- ÉTAPE 2 : VENTES FLASH ---
+        // Sélection des produits avec un stock critique (< 10) pour créer l'urgence d'achat.
+        const [flashSaleProducts] = await db.query(
+            'SELECT * FROM produit WHERE stock < 10 LIMIT 4'
+        );
 
-    // 3. Récupérer tout le reste du catalogue (les 80 produits)
-    const [allProducts] = await db.query('SELECT * FROM produit');
+        // --- ÉTAPE 3 : CATALOGUE GLOBAL ---
+        // Récupération de l'ensemble des références pour la grille principale.
+        const [allProducts] = await db.query('SELECT * FROM produit');
 
-    // On envoie un objet structuré
-    res.json({
-      slider: sliderProducts,
-      flashSale: flashSaleProducts,
-      catalog: allProducts
-    });
+        // --- ÉTAPE 4 : ENVOI STRUCTURÉ ---
+        // On renvoie un objet composite pour limiter le nombre d'appels API du Frontend.
+        res.json({
+            slider: sliderProducts,
+            flashSale: flashSaleProducts,
+            catalog: allProducts
+        });
 
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 module.exports = router;
